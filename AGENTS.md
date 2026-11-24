@@ -33,9 +33,15 @@ This project is a teaching lab. Correctness and clarity outrank cleverness.
 
 ## Scope
 
-DC Bias only. Do not add AC, transient, SPICE, other bias types, FET support, or
-an interactive schematic editor. If a request implies one of these, confirm the
-scope change before writing code.
+Lab 02–03: DC Bias only (divider / fixed / emitter).
+
+Lab 04 scope change was explicitly requested by the repo owner and follows
+`Lab04_BJT_Amplifier_Simulator_2-2569.html`: one CE voltage-divider amplifier
+may be simulated with real ngspice for `.op`, `.ac`, and `.tran`. Keep the
+analytical DC bias modes and their tests unchanged. Keep analytical results
+visually separate from SPICE results and label provenance, units, engine
+version, BJT model, and run status. Never fabricate plots or hide ngspice
+errors. Still out of scope: other bias types, FETs, and a schematic editor.
 
 ## Commit protocol
 

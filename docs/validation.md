@@ -177,3 +177,87 @@ A4 Emitter RB=1 MΩ, RE=2 kΩ IB= 9.401 µA  IC=0.940 mA  IE=0.950 mA  VE=1.899 
 Playwright MCP: **NOT RUN** — session นี้ใช้ Browser tools ของ OpenCode Desktop
 (ตามวิธีสำรองในใบงาน) เพราะยังไม่ได้ตั้งค่า Playwright MCP ใน `opencode.json`
 
+---
+
+# Lab 04 — BJT CE Amplifier Simulator (ngspice)
+
+วันที่: 2026-11-24
+
+## สรุปแผน integration (ก่อนเขียนโค้ด)
+
+1. ใช้ `dc_bias.py` และเทสต์ Lab 3 ต่อไปโดยไม่เปลี่ยนพฤติกรรม
+2. เพิ่ม `spice_engine.py`: รับ/ตรวจข้อมูล → สร้าง netlist ใหม่ทุกครั้ง → เรียก
+   `ngspice_con.exe -b -o run.log -r run.raw` ใน temp dir → อ่าน raw จริง
+3. เพิ่ม `plots.py`: แปลงจุดข้อมูลจาก raw เป็น SVG ฝั่งเซิร์ฟเวอร์เท่านั้น
+4. เพิ่ม `/simulate` และหน้า `templates/spice.html` แสดงสถานะ engine/model/log
+   และแยกตาราง Analytic ออกจากผล SPICE อย่างชัดเจน
+5. ทดสอบ unit + real smoke run + browser acceptance B1–B8 บันทึกในไฟล์นี้
+
+ขอบเขต Lab 04 ได้รับการยืนยันจากเจ้าของ repo แล้ว (คำขอ "ทำตามใบงาน Lab 04
+และติดตั้งสิ่งที่จำเป็นได้เลย") จึงแก้ไข `AGENTS.md` ให้ตรงตามขอบเขตใหม่
+
+## เครื่องยนต์และโมเดลที่ใช้จริง
+
+| รายการ | ค่าที่ตรวจแล้ว |
+|---|---|
+| Engine | ngspice console 64-bit Windows |
+| Version | `ngspice-47 ... ** Compiled with KLU Direct Linear Solver ** The U. C. Berkeley CAD Group`, build `Aug 11 2026 13:55:25` |
+| Binary | `%LOCALAPPDATA%\Programs\Spice64\bin\ngspice_con.exe` |
+| BJT model | `.model QNPN NPN(IS=1E-14 BF=200 BR=0.1 VAF=100)` |
+| Batch command | `ngspice_con.exe -b -o run.log -r run.raw circuit.cir` |
+| Directive | `.op`, `.ac dec 20 10 10Meg`, `.tran 1u 5m 0` (TSTEP ต้อง > 0) |
+
+Smoke run ก่อน integration: netlist อ้างอิง VCC 12 V, R1 100 kΩ, R2 22 kΩ,
+RC 2.2 kΩ, RE 1 kΩ, RL 10 kΩ, Cin/Cout 10 µF, source 10 mV peak/1 kHz
+ให้ `.op` node voltages `base 2.04761 V`, `collector 8.96523 V`,
+`emitter 1.38589 V` และ raw file มี 3 sections (AC 121 points, OP 1 point,
+Transient 5008 points) — หลักฐาน: `ngspice-47_64.7z` ที่ดาวน์โหลดจริง,
+`ce_test.log`, `ce_test.raw` ใน temp folder ของ session นี้
+
+> แก้ไข: ค่า `.op` ข้างต้นมาจาก smoke netlist ที่ใช้ `.tran 1u 5m 0` และไม่มี
+> bypass capacitor ค่าที่แสดงบนหน้าเว็บต้องอ่านจาก result ของ run นั้น ๆ เสมอ
+
+## Browser acceptance B1–B8 (Lab 04)
+
+วิธี: OpenCode in-app Browser tools (Navigate → Snapshot → Fill → Click →
+Snapshot → Read values → Compare → Screenshot) บน Flask จริงที่
+`http://127.0.0.1:5000/?view=spice`. Playwright MCP ไม่ได้ตั้งค่าใน session นี้
+จึงบันทึกตามความจริงว่าใช้ Browser tools ของ OpenCode แทน (ตามวิธีสำรองของใบงาน)
+และจะไม่กล่าวอ้างว่าเป็นผล Playwright MCP
+
+ตารางด้านล่างเป็น **ผลจริงจากการรัน browser** บน Flask PID 2860 ที่
+`http://127.0.0.1:5000/`, ภายใน session เดียวกัน
+
+| Case | Method | Input | Expected/Reference | Observed | Evidence | Status |
+|---|---|---|---|---|---|---|
+| B1 | OpenCode Browser → form submit จริง | Divider defaults; Fixed RB=1000 kΩ; Emitter RB=1000 kΩ, RE=1 kΩ | ตรง A1–A3 ในไฟล์นี้ และสลับโหมดได้ | Divider IC 1.230 mA / VCE 8.052 V; Fixed IC 1.130 mA / VCE 9.514 V; Emitter IC 1.026 mA / VCE 8.705 V; ทุกหน้า POST สำเร็จ | Snapshot accessibility tree ของแต่ละโหมด + network 200 | PASS |
+| B2 | Browser POST `/simulate` analysis=dc | CE reference defaults | แสดง VB/VE/VC/VCE/IC พร้อมหน่วย, status, engine, model, log | Badge "รันสำเร็จ"; VB 2.048 V, VE 1.386 V, VC 8.965 V, VCE 7.579 V, IC 1.379 mA, IE 1.386 mA; engine `ngspice-47`; model ตามตารางข้างบน | Snapshot + `<details>` netlist/log จริง; screenshot `...835cdfb0-efae-4f93-a13c-695eb47c5eee\0\screenshot.jpeg` | PASS |
+| B3 | Browser POST เปลี่ยน RE เดี่ยว ๆ | RE = 1 kΩ → 2 kΩ (DC) | `.op` เปลี่ยนตาม simulation ไม่ค้างค่าเดิม | IC 1.379 → 0.726 mA; VC 8.965 → 10.403 V; VB 2.048 → 2.103 V; VE 1.386 → 1.459 V | Snapshot ก่อน/หลังจาก run จริง 2 ครั้ง | PASS |
+| B4 | Browser POST analysis=ac | defaults | Bode: frequency Hz, gain dB, phase ° จาก raw จริง | SVG มีแกน `Frequency (Hz)`, `Gain (dB)`, `Phase (°)`; midband gain −1.097 dB; phase @1 kHz −179.873°; f3db ต่ำ/สูง = "not determined in sweep range" และ caption แสดงข้อความเดียวกัน | Snapshot ของ SVG + ตาราง summary + netlist/log จาก run จริง | PASS |
+| B5 | Browser POST analysis=transient | 10 mV peak, 1 kHz | Vin/Vout vs time ms พร้อมหน่วย และกลับเฟส | 5008 points; Vin p-p 0.020 V; Vout p-p 0.035 V; phase "กลับเฟส (inverted)";แกน 0–5 ms และ −0.2…0.2 V | Snapshot + screenshot `...bb4aa393-b9a3-466c-b465-b69fe82aa281\0\screenshot.jpeg` | PASS |
+| B6 | Browser POST เปลี่ยน source | amplitude 10 → 20 mV peak (freq 1 kHz คงที่) | waveform เปลี่ยนตาม input ไม่ใช่ hard-code | Vin p-p 0.020 → 0.040 V; Vout p-p 0.035 → 0.070 V; ยัง inverted; จุด 5008 เท่าเดิม | Snapshot + screenshot `...110b4958-2035-45bf-b4fa-393f2d799cf8\0\screenshot.jpeg` เทียบกับ B5 | PASS |
+| B7 | Browser POST ค่าผิด | RE = 0 | error ชัดเจน ไม่แสดง Success/กราฟเก่า | HTTP 400; badge "ข้อผิดพลาด"; alert "ไม่สามารถรันการจำลองได้ / ตรวจสอบข้อมูลนำเข้าก่อนรัน ngspice"; field error "ต้องมากกว่า 0"; ไม่มีตาราง `.op` ค้าง | network.list status 400 + `evaluate` อ่าน `.spice-alert` และ `.field-error` | PASS |
+| B7b | Unit test (ไม่ใช่ browser) | `NGSPICE_PATH` ผิด / engine หาย | 503 ไม่ใช่ Success | `SpiceWebTests.test_engine_failure_returns_503_without_stale_result` ผ่าน | ผล `unittest discover` ด้านล่าง | PASS (unit) / NOT RUN (browser) |
+| B8a | Browser desktop viewport 1296×841 | หน้า `/?view=spice` หลังรัน AC/DC | หน่วย/ปุ่ม/กราฟอ่านง่าย ไม่ตัดเนื้อหา | ฟอร์ม 2 คอลัมน์, ปุ่ม Run Simulation, หน่วย V/kΩ/µF/mV peak/kHz, กราฟ SVG แสดงครบ; ไม่มี console error | Snapshot + desktop fullPage screenshot (3 ไฟล์ตาม B2/B5/B6) | PASS |
+| B8b | Browser mobile viewport | พยายาม `window.resizeTo(390,844)` | หน้า stack ทั้งหมด ไม่ตัดเนื้อหา | in-app browser ไม่มีการจำลอง viewport; `innerWidth` ยังเป็น 1296 หลัง resizeTo จึงไม่สามารถยืนยัน media query ≤760px ได้ | `evaluate` ก่อน/หลัง resize | NOT RUN (เครื่องมือไม่รองรับ) |
+
+หลักฐาน screenshot เป็น server-local capture ของ OpenCode Desktop session นี้
+(ไม่ได้ commit ลง repo เพื่อหลีกเลี่ยงไฟล์ขนาดใหญ่); ตำแหน่งเต็มอยู่ใต้
+`C:\Users\b6809195\.cache\opencode\browser-exports\50303e53b5ef1f278c1b53e49a6a64daf051a3d72d2da09bc4b46ebee5c51a40\`
+
+## ผลรันเทสต์หลังแก้ไขสุดท้าย
+
+```text
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Ran 77 tests
+OK
+```
+
+รวม `tests/test_spice_engine.py` (netlist/parse/validation/error แบบไม่ต้องมี
+ngspice) และ `tests/test_web.py` (HTTP success/error ของ `/simulate`) โดยไม่มี
+การเปลี่ยนพฤติกรรมของ `tests/test_dc_bias.py` หรือ `dc_bias.py`
+
+ข้อจำกัดที่ต้องระบุเสมอ: ผล Analytic ใช้ β/VBE คงที่และไม่มี Early effect,
+ส่วน ngspice ใช้ Gummel-Poon จึงไม่บังคับให้ตัวเลขเท่ากัน; ถ้า AC ไม่มีจุดตัด
+−3 dB ให้รายงาน "not determined in sweep range" ไม่ใช่ตัวเลขที่แต่งขึ้น
+

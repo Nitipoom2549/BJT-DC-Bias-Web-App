@@ -1,4 +1,4 @@
-"""Flask routes for the BJT DC bias calculator (divider, fixed, emitter)."""
+"""Flask routes: Lab 3 analytical DC bias + Lab 4 ngspice CE simulator."""
 
 from __future__ import annotations
 
@@ -13,6 +13,15 @@ from dc_bias import (
     BiasInputError,
     parse_inputs,
     solve_bias,
+)
+from plots import ac_plot_svg, tran_plot_svg
+from spice_engine import (
+    ANALYSES,
+    SIM_DEFAULTS,
+    SimInputError,
+    SpiceRunError,
+    parse_sim_inputs,
+    run_simulation,
 )
 
 MODE_LABELS = {
@@ -42,6 +51,29 @@ TILE_KEYS = (
     ("vce_v", "VCE"),
     ("ic_ma", "IC"),
 )
+
+
+def analytical_reference(values: dict) -> dict | None:
+    """Lab 3 reference for the same divider circuit (fixed β and VBE)."""
+    form = {
+        "vcc": str(values["vcc"]),
+        "r1": str(values["r1_k"]),
+        "r2": str(values["r2_k"]),
+        "rc": str(values["rc_k"]),
+        "re": str(values["re_k"]),
+        "beta": "200",
+        "vbe": "0.70",
+        "r_unit": "kohm",
+    }
+    try:
+        parsed = parse_inputs(form, "divider")
+        result = solve_bias("divider", parsed)
+    except (BiasInputError, ValueError, KeyError):
+        return None
+    out = {key: result["values"].get(key) for key, _ in TILE_KEYS}
+    out["ie_ma"] = result["values"].get("ie_ma")
+    out["assumptions"] = result.get("assumptions", [])
+    return out
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -92,8 +124,36 @@ def create_app(test_config: dict | None = None) -> Flask:
             status,
         )
 
+    def render_spice_page(
+        form=None,
+        errors: dict | None = None,
+        error: str | None = None,
+        result: dict | None = None,
+        ac_svg: str = "",
+        tran_svg: str = "",
+        analytical: dict | None = None,
+        status: int = 200,
+    ):
+        return (
+            render_template(
+                "spice.html",
+                form=form or SIM_DEFAULTS,
+                errors=errors or {},
+                error=error,
+                result=result,
+                ac_svg=ac_svg,
+                tran_svg=tran_svg,
+                analytical=analytical,
+                sim_defaults=SIM_DEFAULTS,
+                analyses=ANALYSES,
+            ),
+            status,
+        )
+
     @app.get("/")
     def index():
+        if request.args.get("view") == "spice":
+            return render_spice_page()
         mode = request.args.get("mode", "divider")
         if mode not in BIAS_MODES:
             return render_page(
@@ -122,6 +182,35 @@ def create_app(test_config: dict | None = None) -> Flask:
         except BiasInputError as exc:
             return render_page(submitted, mode, errors=exc.errors, status=400)
         return render_page(submitted, mode, result=result)
+
+    @app.post("/simulate")
+    def simulate():
+        submitted = request.form
+        try:
+            values = parse_sim_inputs(submitted)
+        except SimInputError as exc:
+            return render_spice_page(
+                form=submitted,
+                errors=exc.errors,
+                error="ตรวจสอบข้อมูลนำเข้าก่อนรัน ngspice",
+                status=400,
+            )
+
+        try:
+            result = run_simulation(values)
+        except SpiceRunError as exc:
+            return render_spice_page(form=submitted, error=str(exc), status=503)
+
+        ac_svg = ac_plot_svg(result["ac"]) if result.get("ac") else ""
+        tran_svg = tran_plot_svg(result["tran"]) if result.get("tran") else ""
+        analytical = analytical_reference(values) if values["analysis"] == "dc" else None
+        return render_spice_page(
+            form=submitted,
+            result=result,
+            ac_svg=ac_svg,
+            tran_svg=tran_svg,
+            analytical=analytical,
+        )
 
     return app
 

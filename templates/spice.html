@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BJT CE Amplifier Simulator — Lab 04</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="spice-page">
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">ENG29 2121 · Lab 04 · BJT CE Amplifier Simulator v1</p>
+      <h1>BJT CE Amplifier Simulator</h1>
+      <p class="lede">
+        รันจำลองวงจร Common-Emitter ด้วย ngspice จริงผ่าน netlist ที่สร้างบนเซิร์ฟเวอร์
+        แสดงผล DC operating point, AC sweep และ Transient จากข้อมูลที่ engine ส่งกลับมาเท่านั้น
+      </p>
+      <p class="scope">Server-rendered · ไม่ใช้ JavaScript · ไม่คำนวณฟิสิกส์ในหน้าเว็บ</p>
+      <p class="back-link"><a href="{{ url_for('index') }}">← กลับไปหน้า DC Bias</a></p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {% set defaults = sim_defaults|default({}, true) %}
+    {% set values = form|default({}, true) %}
+    {% set errs = errors|default({}, true) %}
+    {% set analyses_list = analyses|default(('dc', 'ac', 'transient'), true) %}
+    {% set selected_analysis = values.get('analysis') or defaults.get('analysis') or 'dc' %}
+    {% set result_data = result|default(none, true) %}
+    {% set run_error = error|default(none, true) %}
+    {% set form_error = errs.get('__form__') %}
+    {% set has_error = run_error or form_error %}
+    {% set show_results = result_data and not has_error %}
+    {% set result_analysis = (result_data.get('analysis') or selected_analysis) if result_data else selected_analysis %}
+    {% set op = (result_data.get('op') or {}) if result_data else {} %}
+    {% set ac_summary = (result_data.get('ac_summary') or {}) if result_data else {} %}
+    {% set tran_data = (result_data.get('tran') or {}) if result_data else {} %}
+    {% set analytic_raw = analytical|default(none, true) %}
+    {% set analytic = (analytic_raw.get('values') or analytic_raw) if analytic_raw else {} %}
+
+    {% set analysis_labels = {
+      'dc': 'DC — จุดทำงาน (.op)',
+      'ac': 'AC — สแกนความถี่ (.ac)',
+      'transient': 'Transient — สัญญาณตามเวลา (.tran)'
+    } %}
+
+    {% set dc_fields = [
+      ('vb_v', 'VB (ฐาน)', 'V'),
+      ('ve_v', 'VE (อิมิตเตอร์)', 'V'),
+      ('vc_v', 'VC (คอลเลกเตอร์)', 'V'),
+      ('vce_v', 'VCE', 'V'),
+      ('ic_ma', 'IC', 'mA'),
+      ('ie_ma', 'IE', 'mA')
+    ] %}
+
+    {% macro fmt(value) -%}
+      {%- if value is number -%}{{ "%.3f"|format(value) }}
+      {%- elif value is not none and value != "" -%}{{ value|e }}
+      {%- else -%}—{%- endif -%}
+    {%- endmacro %}
+
+    {% macro unit(value, suffix) -%}
+      {%- if value is number -%}{{ "%.3f"|format(value) }} {{ suffix }}
+      {%- else -%}—{%- endif -%}
+    {%- endmacro %}
+
+    {% macro field_error(key) -%}
+      {%- if errs.get(key) -%}<p class="field-error" role="alert">{{ errs[key]|e }}</p>{%- endif -%}
+    {%- endmacro %}
+
+    <div class="spice-layout">
+      <div class="spice-form-col">
+        <section class="card spice-card" aria-labelledby="sim-input-title">
+          <p class="kicker">ข้อมูลนำเข้า</p>
+          <h2 id="sim-input-title">ตั้งค่าการจำลอง</h2>
+          <p class="muted">
+            ค่าความต้านทานเป็น kΩ, ความจุเป็น µF, แอมพลิจูดเป็น mV peak
+            และความถี่เป็น kHz ระบบส่งค่าไปยัง netlist ฝั่งเซิร์ฟเวอร์
+          </p>
+
+          <form method="post" action="{{ url_for('simulate') }}" novalidate>
+            <div class="field">
+              <label for="analysis">Analysis (ประเภทการรัน)</label>
+              <select id="analysis" name="analysis">
+                {% for key in analyses_list %}
+                <option value="{{ key }}" {% if key == selected_analysis %}selected{% endif %}>
+                  {{ analysis_labels.get(key, key) }}
+                </option>
+                {% endfor %}
+              </select>
+              {{ field_error('analysis') }}
+            </div>
+
+            <div class="spice-form-grid">
+              <div class="field">
+                <label for="vcc">VCC (V)</label>
+                <input id="vcc" name="vcc" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('vcc', defaults.get('vcc', '')) }}">
+                {{ field_error('vcc') }}
+              </div>
+
+              <div class="field">
+                <label for="r1">R1 (kΩ)</label>
+                <input id="r1" name="r1" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('r1', defaults.get('r1_k', '')) }}">
+                {{ field_error('r1') }}
+              </div>
+
+              <div class="field">
+                <label for="r2">R2 (kΩ)</label>
+                <input id="r2" name="r2" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('r2', defaults.get('r2_k', '')) }}">
+                {{ field_error('r2') }}
+              </div>
+
+              <div class="field">
+                <label for="rc">RC (kΩ)</label>
+                <input id="rc" name="rc" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('rc', defaults.get('rc_k', '')) }}">
+                {{ field_error('rc') }}
+              </div>
+
+              <div class="field">
+                <label for="re">RE (kΩ)</label>
+                <input id="re" name="re" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('re', defaults.get('re_k', '')) }}">
+                {{ field_error('re') }}
+              </div>
+
+              <div class="field">
+                <label for="rl">RL (kΩ)</label>
+                <input id="rl" name="rl" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('rl', defaults.get('rl_k', '')) }}">
+                {{ field_error('rl') }}
+              </div>
+
+              <div class="field">
+                <label for="cin">Cin (µF)</label>
+                <input id="cin" name="cin" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('cin', defaults.get('cin_uf', '')) }}">
+                {{ field_error('cin') }}
+              </div>
+
+              <div class="field">
+                <label for="cout">Cout (µF)</label>
+                <input id="cout" name="cout" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('cout', defaults.get('cout_uf', '')) }}">
+                {{ field_error('cout') }}
+              </div>
+
+              <div class="field">
+                <label for="amp_mv">Amplitude (mV peak)</label>
+                <input id="amp_mv" name="amp_mv" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('amp_mv', defaults.get('amp_mv', '')) }}">
+                {{ field_error('amp_mv') }}
+              </div>
+
+              <div class="field">
+                <label for="freq_khz">Frequency (kHz)</label>
+                <input id="freq_khz" name="freq_khz" type="text" inputmode="decimal" autocomplete="off"
+                       value="{{ values.get('freq_khz', defaults.get('freq_khz', '')) }}">
+                {{ field_error('freq_khz') }}
+              </div>
+            </div>
+
+            {% if form_error %}
+            <p class="field-error form-error" role="alert">{{ form_error|e }}</p>
+            {% endif %}
+
+            <div class="actions">
+              <button type="submit">Run Simulation</button>
+            </div>
+          </form>
+          <p class="muted">
+            กราฟทั้งหมดสร้างเป็น SVG บนเซิร์ฟเวอร์จากผลการรันจริง
+            ไม่มีการคำนวณหรือวาดกราฟฝั่งเบราว์เซอร์
+          </p>
+        </section>
+      </div>
+
+      <div class="spice-result-col">
+        <section class="card spice-card status-card {% if has_error %}has-error{% endif %}"
+                 aria-labelledby="status-title">
+          <div class="result-head">
+            <div>
+              <p class="kicker">สถานะการรัน</p>
+              <h2 id="status-title">ผลการจำลอง ngspice</h2>
+            </div>
+            {% if has_error %}
+            <span class="badge badge-error">ข้อผิดพลาด</span>
+            {% elif show_results %}
+            <span class="badge badge-success">รันสำเร็จ</span>
+            {% else %}
+            <span class="badge badge-idle">พร้อมรัน</span>
+            {% endif %}
+          </div>
+
+          {% if has_error %}
+          <div class="spice-alert" role="alert">
+            <h3>ไม่สามารถรันการจำลองได้</h3>
+            <p>{{ (run_error or form_error)|e }}</p>
+          </div>
+          <p class="muted">ไม่มีการแสดงผลลัพธ์เก่าในสถานะข้อผิดพลาด</p>
+          {% elif show_results %}
+          <p class="muted">
+            Analysis: <strong>{{ result_data.get('analysis') or result_analysis }}</strong> ·
+            Status: <strong>{{ result_data.get('status') or 'ok' }}</strong>
+          </p>
+          <dl class="provenance">
+            <div>
+              <dt>Engine ที่ใช้รัน</dt>
+              <dd>{{ result_data.get('engine') or 'ไม่ระบุ' }}
+                  {{ result_data.get('version') or '' }}</dd>
+            </div>
+            <div>
+              <dt>BJT model</dt>
+              <dd><code>{{ (result_data.get('model') or 'ไม่ระบุ')|e }}</code></dd>
+            </div>
+          </dl>
+          <details class="details-block">
+            <summary>Netlist และ ngspice log excerpt (คลิกเพื่อดู)</summary>
+            <h3>Netlist</h3>
+            <pre><code>{{ result_data.get('netlist', '')|e }}</code></pre>
+            <h3>Log excerpt</h3>
+            <pre><code>{{ result_data.get('log_excerpt', '')|e }}</code></pre>
+          </details>
+          {% else %}
+          <p class="muted">เลือก Analysis แล้วกด Run Simulation เพื่อรัน netlist บนเซิร์ฟเวอร์</p>
+          {% endif %}
+        </section>
+
+        {% if show_results and result_analysis == 'dc' %}
+        <section class="card spice-card result-card" aria-labelledby="dc-result-title">
+          <p class="kicker">ผลลัพธ์ · DC operating point</p>
+          <h2 id="dc-result-title">ผลจาก ngspice (.op)</h2>
+          <div class="table-wrap">
+            <table class="result-table">
+              <thead>
+                <tr><th>ปริมาณ</th><th>ค่า</th><th>หน่วย</th></tr>
+              </thead>
+              <tbody>
+                {% for key, label, suffix in dc_fields %}
+                <tr>
+                  <td>{{ label }}</td>
+                  <td>{{ fmt(op.get(key)) }}</td>
+                  <td>{{ suffix }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="notice assumptions">
+            หมายเหตุ: <code>IC=(VCC-VC)/RC</code> และ <code>IE=VE/RE</code>
+            เป็นค่าที่คำนวณจากแรงดัน node ที่ได้จาก <code>.op</code>
+            (ngspice พิมพ์แรงดัน node โดยตรง ไม่ได้พิมพ์กระแสสองตัวนี้ในตารางเดียวกัน)
+          </p>
+        </section>
+        {% endif %}
+
+        {% if show_results and analytic %}
+        <section class="card spice-card analytic-card" aria-labelledby="analytic-title">
+          <p class="kicker">เปรียบเทียบแบบจำลอง</p>
+          <h2 id="analytic-title">ค่าอ้างอิง Analytic จาก dc_bias.py</h2>
+          <div class="table-wrap">
+            <table class="result-table">
+              <thead>
+                <tr><th>ปริมาณ</th><th>ค่า</th><th>หน่วย</th></tr>
+              </thead>
+              <tbody>
+                {% for key, label, suffix in dc_fields %}
+                <tr>
+                  <td>{{ label }}</td>
+                  <td>{{ fmt(analytic.get(key)) }}</td>
+                  <td>{{ suffix }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="notice assumptions">
+            สมมติฐานของ <code>dc_bias.py</code>: β (hFE) และ VBE คงที่ตามแบบจำลอง
+            Forward-Active จึงอาจต่างจากค่าที่ได้จาก BJT model ใน ngspice
+          </p>
+        </section>
+        {% endif %}
+
+        {% if show_results and result_analysis == 'ac' %}
+        <section class="card spice-card result-card chart-card" aria-labelledby="ac-result-title">
+          <p class="kicker">ผลลัพธ์ · AC frequency response</p>
+          <h2 id="ac-result-title">Gain และ Phase จาก ngspice (.ac)</h2>
+          <div class="chart-frame">{{ ac_svg|safe }}</div>
+          <div class="table-wrap">
+            <table class="result-table">
+              <thead>
+                <tr><th>ปริมาณ</th><th>ค่า</th><th>หน่วย</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Midband gain</td>
+                  <td>{{ fmt(ac_summary.get('midband_gain_db')) }}</td>
+                  <td>dB</td>
+                </tr>
+                <tr>
+                  <td>Phase ที่ 1 kHz</td>
+                  <td>{{ fmt(ac_summary.get('phase_1khz_deg')) }}</td>
+                  <td>°</td>
+                </tr>
+                <tr>
+                  <td>f3db ด้านต่ำ</td>
+                  <td>{{ fmt(ac_summary.get('f3db_low_hz')) }}</td>
+                  <td>Hz</td>
+                </tr>
+                <tr>
+                  <td>f3db ด้านสูง</td>
+                  <td>{{ fmt(ac_summary.get('f3db_high_hz')) }}</td>
+                  <td>Hz</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="chart-caption">
+            สถานะ -3 dB:
+            {% if (ac_summary.get('f3db_low_hz') is number) or (ac_summary.get('f3db_high_hz') is number) %}
+            พบจุดตัด -3 dB ที่
+            {{ unit(ac_summary.get('f3db_low_hz'), 'Hz') }} (ต่ำ) และ
+            {{ unit(ac_summary.get('f3db_high_hz'), 'Hz') }} (สูง)
+            {% else %}
+            ไม่พบจุดตัด -3 dB ในช่วงความถี่ที่สแกน
+            {% endif %}
+          </p>
+        </section>
+        {% endif %}
+
+        {% if show_results and result_analysis == 'transient' %}
+        <section class="card spice-card result-card chart-card" aria-labelledby="tran-result-title">
+          <p class="kicker">ผลลัพธ์ · Transient response</p>
+          <h2 id="tran-result-title">Vin และ Vout จาก ngspice (.tran)</h2>
+          <div class="chart-frame">{{ tran_svg|safe }}</div>
+          <div class="table-wrap">
+            <table class="result-table">
+              <thead>
+                <tr><th>ปริมาณ</th><th>ค่า</th><th>หน่วย</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>จำนวนจุดที่รัน</td>
+                  <td>{{ fmt(tran_data.get('points')) }}</td>
+                  <td>points</td>
+                </tr>
+                <tr>
+                  <td>Vin peak-to-peak</td>
+                  <td>{{ fmt(tran_data.get('vin_pp_v')) }}</td>
+                  <td>V</td>
+                </tr>
+                <tr>
+                  <td>Vout peak-to-peak</td>
+                  <td>{{ fmt(tran_data.get('vout_pp_v')) }}</td>
+                  <td>V</td>
+                </tr>
+                <tr>
+                  <td>ทิศทางเฟส</td>
+                  <td>
+                    {% if tran_data.get('phase') == 'inverted' %}กลับเฟส (inverted)
+                    {% elif tran_data.get('phase') == 'non-inverted' %}ไม่กลับเฟส (non-inverted)
+                    {% else %}—{% endif %}
+                  </td>
+                  <td>—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {% endif %}
+
+        {% if show_results and result_data.get('warnings') %}
+        <section class="card spice-card" aria-labelledby="warning-title">
+          <p class="kicker">คำเตือนจาก engine</p>
+          <h2 id="warning-title">คำเตือน</h2>
+          <ul class="spice-warnings">
+            {% for warning in result_data.get('warnings') %}
+            <li>{{ warning|e }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+
+  <footer class="wrap footer">
+    <p>ENG29 2121 · Lab 04 · BJT CE Amplifier Simulator · engine: ngspice · server-rendered SVG</p>
+  </footer>
+</body>
+</html>

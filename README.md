@@ -1,18 +1,19 @@
-# BJT Voltage-Divider DC Bias Web App
+# BJT DC Bias + CE Amplifier Simulator Web App
 
-Lab 02 · ENG29 2121 · 2/2569
+Lab 02–04 · ENG29 2121 · 2/2569
 
-A small Flask + Python application that calculates the DC operating point of an
-NPN Common-Emitter amplifier using **Voltage-Divider Bias**. The browser form
-sends values to a Python backend; the backend validates them, solves the
-forward-active model, and renders the result with units and region warnings.
+A small Flask + Python application that (1) calculates the DC operating point
+of an NPN Common-Emitter amplifier with the Lab 3 analytical model and
+(2) simulates one CE voltage-divider amplifier with **real ngspice** (`.op`,
+`.ac`, `.tran`). All physics runs server-side; the browser only sends values
+and displays validated results with units and provenance.
 
 ## Scope
 
 Included:
 
-- NPN Common-Emitter DC bias in three selectable modes: Voltage Divider,
-  Fixed, and Emitter (single supply).
+- NPN Common-Emitter DC bias in three selectable analytical modes: Voltage
+  Divider, Fixed, and Emitter (single supply).
 - Inputs (all modes): `VCC`, `RC`, `β`, `VBE`. Per mode: `R1`/`R2`/`RE`
   (divider), `RB` (fixed), `RB`/`RE` (emitter).
 - Outputs: `VB`, `VE`, `VC`, `VCE`, `IC`, plus `IE`, `IB`, and `VTH`/`RTH`
@@ -21,9 +22,14 @@ Included:
 - Cutoff and saturation warnings (divider); model-limit warnings for the new
   modes.
 - Unit handling: resistances in Ω or kΩ.
+- Lab 04: CE voltage-divider SPICE simulation (DC operating point, AC Bode,
+  transient waveform) generated from a fresh netlist per submission. Real
+  ngspice log/raw output, engine version, model, run status, and error paths
+  are surfaced in the UI. Analytical Lab 3 values are shown separately and
+  clearly labelled so the two models are never mixed.
 
-Not included: AC/small-signal analysis, gain, Bode plots, transient analysis,
-SPICE, other bias types, FETs, or an interactive schematic editor.
+Not included: other bias types, FETs, interactive schematic editing, or
+client-side physics.
 
 ## Bias modes
 
@@ -63,12 +69,16 @@ solve a cutoff/saturation operating point.
 ```text
 .
 ├── app.py                 # Flask app factory, routes, template filters
-├── dc_bias.py             # pure engineering: parsing, validation, solvers
-├── templates/index.html   # server-rendered page with mode selector
+├── dc_bias.py             # pure engineering: Lab 3 DC parsing/solvers
+├── spice_engine.py        # Lab 4: netlist build, ngspice batch run, raw parse
+├── plots.py               # pure server-side SVG from simulation data
+├── templates/index.html   # Lab 3 server-rendered page with mode selector
+├── templates/spice.html   # Lab 4 simulator form, status, results, charts
 ├── static/style.css       # responsive presentation
 ├── tests/
 │   ├── test_dc_bias.py    # engineering and validation tests
-│   └── test_web.py        # Flask test-client tests
+│   ├── test_web.py        # Flask test-client tests
+│   └── test_spice_engine.py # netlist/parse/validation/error tests
 ├── docs/
 │   ├── design-note.md     # architecture and decisions
 │   ├── validation.md      # independent hand calculation + test map
@@ -86,10 +96,31 @@ transport and rendering only. `dc_bias.solve_bias(mode, values)` dispatches to
 
 - Python 3.11 or newer (developed with Python 3.14.2).
 - Flask 3.x.
-- No JavaScript, database, or external service.
+- ngspice 4.x on `PATH` for Lab 04. Verified with **ngspice 47** (64-bit
+  Windows build, `ngspice-47 ... Build Aug 11 2026`). The BJT model in the
+  generated netlist is `QNPN NPN(IS=1E-14 BF=200 BR=0.1 VAF=100)`.
+- No JavaScript framework, database, or external web service.
 
 On Windows the Python launcher is often `py` rather than `python`. Substitute
 accordingly.
+
+### Install ngspice (Windows)
+
+1. Download the 64-bit Windows archive from the ngspice SourceForge project
+   (`ng-spice-rework/47/ngspice-47_64.7z`). If the default mirror returns a
+   challenge page, try a `*.dl.sourceforge.net` mirror.
+2. Extract with 7-Zip to `%LOCALAPPDATA%\Programs` so the binary is at
+   `%LOCALAPPDATA%\Programs\Spice64\bin\ngspice_con.exe`.
+3. Add that `bin` folder to the user `PATH` (or set `NGSPICE_PATH` to the
+   executable). The engine also searches common install folders.
+4. Verify:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Spice64\bin\ngspice_con.exe" --version
+```
+
+The app never fabricates results: if ngspice is missing, times out, or emits
+an error, `/simulate` shows an error status instead of a stale chart.
 
 ## Setup
 
@@ -126,7 +157,12 @@ Linux/macOS:
 python -m flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000/>. The server binds to localhost only.
+Open <http://127.0.0.1:5000/> for the Lab 3 analytical DC bias calculator, or
+<http://127.0.0.1:5000/?view=spice> for the Lab 4 CE amplifier simulator. The
+server binds to localhost only. The simulator posts to `/simulate`; each run
+creates a fresh temporary netlist, invokes ngspice in batch mode, parses the raw
+output, and renders status/results from that run. No result survives a failed
+run.
 
 ## Test
 
@@ -142,9 +178,27 @@ Linux/macOS:
 python -m unittest discover -s tests -v
 ```
 
-Expected: 43 tests pass, 0 failures, 0 errors.
+Expected: all tests pass, 0 failures, 0 errors. Lab 4 engine unit tests use
+a handcrafted raw sample and do not require ngspice to be installed; a real
+smoke run is recorded in [`docs/validation.md`](docs/validation.md).
 
-## Reference case
+## Lab 04 simulator inputs
+
+The CE reference circuit uses `VCC = 12 V`, `R1 = 100 kΩ`, `R2 = 22 kΩ`,
+`RC = 2.2 kΩ`, `RE = 1 kΩ`, `RL = 10 kΩ`, `Cin = Cout = 10 µF`, and a
+`10 mV peak`, `1 kHz` source unless changed in the form. Resistances are entered
+in kΩ, capacitors in µF, amplitude in mV peak, and frequency in kHz. Analysis
+choice: `dc` (`.op`), `ac` (`.ac dec 20 10 10Meg`), or `transient`
+(`.tran 1u 5m 0`). The generated netlist and log excerpt are available in the
+page's expandable provenance panel.
+
+Analytical Lab 3 DC values (`β = 200`, `VBE = 0.70 V`) appear in a separate
+table when DC is run. They need not equal SPICE: Lab 3 uses fixed β/VBE and no
+Early effect, while ngspice uses the Gummel-Poon BJT model above. Differences
+are reported, not hidden. If an AC sweep has no −3 dB crossing, the UI says
+"not determined in sweep range" instead of inventing a value.
+
+## Reference case (Lab 3 analytical)
 
 `VCC = 12 V`, `R1 = 100 kΩ`, `R2 = 22 kΩ`, `RC = 2.2 kΩ`, `RE = 1 kΩ`,
 `β = 100`, `VBE = 0.70 V`.

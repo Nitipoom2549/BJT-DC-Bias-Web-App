@@ -1,6 +1,8 @@
 import unittest
+from unittest.mock import patch
 
 from app import create_app
+from spice_engine import SpiceRunError
 
 REFERENCE_FORM = {
     "vcc": "12", "r1": "100", "r2": "22", "rc": "2.2", "re": "1",
@@ -87,6 +89,74 @@ class WebTests(unittest.TestCase):
         response = self.client.post("/calculate", data=data)
         self.assertEqual(response.status_code, 400)
         self.assertIn("เกินขอบเขตตัวเลข", response.get_data(as_text=True))
+
+
+SIM_FORM = {
+    "analysis": "dc", "vcc": "12", "r1": "100", "r2": "22", "rc": "2.2",
+    "re": "1", "rl": "10", "cin": "10", "cout": "10", "amp_mv": "10",
+    "freq_khz": "1",
+}
+
+FAKE_DC_RESULT = {
+    "analysis": "dc",
+    "status": "success",
+    "engine": "ngspice",
+    "version": "ngspice-47 test build",
+    "model": ".model QNPN NPN(IS=1E-14 BF=200 BR=0.1 VAF=100)",
+    "netlist": "VCC vcc 0 DC 12\n.op\n.end\n",
+    "log_excerpt": "Doing analysis at TEMP = 27.000000\n",
+    "op": {
+        "vb_v": 2.0476, "ve_v": 1.3859, "vc_v": 8.9652,
+        "vce_v": 7.5793, "ic_ma": 1.4790, "ie_ma": 1.3859,
+    },
+    "ac": [],
+    "ac_summary": {},
+    "tran": {},
+    "warnings": [],
+}
+
+
+class SpiceWebTests(unittest.TestCase):
+    def setUp(self):
+        self.client = create_app({"TESTING": True}).test_client()
+
+    def test_get_spice_page_has_all_fields_and_units(self):
+        response = self.client.get("/?view=spice")
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        for field in ("analysis", "vcc", "r1", "r2", "rc", "re", "rl",
+                      "cin", "cout", "amp_mv", "freq_khz"):
+            self.assertIn(f'name="{field}"', body)
+        for unit in ("V", "kΩ", "µF", "mV peak", "kHz"):
+            self.assertIn(unit, body)
+        self.assertIn("Run Simulation", body)
+
+    def test_invalid_re_returns_400_without_success_result(self):
+        response = self.client.post("/simulate", data=dict(SIM_FORM, re="0"))
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ข้อผิดพลาด", body)
+        self.assertNotIn("ผลจาก ngspice (.op)", body)
+
+    def test_engine_failure_returns_503_without_stale_result(self):
+        with patch("app.run_simulation", side_effect=SpiceRunError("ไม่พบ ngspice")):
+            response = self.client.post("/simulate", data=SIM_FORM)
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("ไม่พบ ngspice", body)
+        self.assertNotIn("ผลจาก ngspice (.op)", body)
+
+    def test_dc_success_shows_provenance_and_separate_models(self):
+        with patch("app.run_simulation", return_value=FAKE_DC_RESULT):
+            response = self.client.post("/simulate", data=SIM_FORM)
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("รันสำเร็จ", body)
+        self.assertIn("ngspice-47 test build", body)
+        self.assertIn("QNPN NPN(IS=1E-14 BF=200 BR=0.1 VAF=100)", body)
+        self.assertIn("ผลจาก ngspice (.op)", body)
+        self.assertIn("ค่าอ้างอิง Analytic จาก dc_bias.py", body)
+        self.assertIn("8.965", body)
 
 
 if __name__ == "__main__":
