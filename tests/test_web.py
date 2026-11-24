@@ -20,6 +20,14 @@ class WebTests(unittest.TestCase):
         for field in ("vcc", "r1", "r2", "rc", "re", "beta", "vbe"):
             self.assertIn(f'name="{field}"', response.get_data(as_text=True))
 
+    def test_index_has_clickable_lab04_entry_card(self):
+        response = self.client.get("/")
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('class="lab-cta-link"', body)
+        self.assertIn('href="/?view=spice"', body)
+        self.assertIn("BJT CE Amplifier Simulator", body)
+
     def test_post_calculate_renders_reference_values(self):
         response = self.client.post("/calculate", data=REFERENCE_FORM)
         body = response.get_data(as_text=True)
