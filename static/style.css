@@ -525,15 +525,15 @@ th:nth-child(2) { text-align: right; }
 /* ---- Lab 04 entry card on the DC bias hero: append-only ---- */
 
 .lab-cta {
-  max-width: 620px;
+  max-width: 420px;
   margin-top: 18px;
 }
 
 .lab-cta-link {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 16px 14px 18px;
+  gap: 12px;
+  padding: 11px 15px 11px 13px;
   border: 1px solid #8fcbe3;
   border-left: 5px solid #6fe0d2;
   border-radius: 9px;
@@ -575,7 +575,7 @@ th:nth-child(2) { text-align: right; }
 }
 
 .lab-cta-title {
-  font-size: 1.02rem;
+  font-size: 0.98rem;
   font-weight: 800;
   line-height: 1.35;
   color: #fff;
@@ -589,8 +589,8 @@ th:nth-child(2) { text-align: right; }
 .lab-cta-arrow {
   display: grid;
   flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   place-items: center;
   border: 1px solid #8fcbe3;
   border-radius: 50%;
@@ -608,15 +608,118 @@ th:nth-child(2) { text-align: right; }
 }
 
 @media (max-width: 520px) {
+  .lab-cta { max-width: none; }
+
   .lab-cta-link {
-    gap: 12px;
-    padding: 12px 12px 12px 14px;
+    gap: 10px;
+    padding: 10px 12px 10px 11px;
   }
 
-  .lab-cta-title { font-size: 0.98rem; }
-  .lab-cta-arrow { width: 30px; height: 30px; }
+  .lab-cta-title { font-size: 0.95rem; }
+  .lab-cta-arrow { width: 28px; height: 28px; }
 }
 
 @media print {
   .lab-cta { display: none; }
+}
+
+/* ---- Return card on the Lab 04 simulator hero: append-only ---- */
+
+.back-cta {
+  max-width: 420px;
+  margin-top: 18px;
+}
+
+.back-cta-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 15px 11px 13px;
+  border: 1px solid #8fcbe3;
+  border-left: 5px solid #6fe0d2;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 8px 22px rgba(3, 20, 35, 0.18);
+  transition: background 160ms ease, border-color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+
+.back-cta-link:hover {
+  background: rgba(255, 255, 255, 0.17);
+  border-color: #c4eafa;
+  border-left-color: #9af4e8;
+  box-shadow: 0 10px 26px rgba(3, 20, 35, 0.28);
+  transform: translateY(-1px);
+}
+
+.back-cta-link:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 3px;
+}
+
+.back-cta-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.back-cta-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #bff2ec;
+}
+
+.back-cta-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+}
+
+.back-cta-meta {
+  font-size: 12px;
+  color: #d9eef8;
+}
+
+.back-cta-arrow {
+  display: grid;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #8fcbe3;
+  border-radius: 50%;
+  background: rgba(12, 128, 120, 0.55);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.back-cta-link:hover .back-cta-arrow {
+  background: var(--teal);
+  transform: translateX(-2px);
+}
+
+@media (max-width: 520px) {
+  .back-cta { max-width: none; }
+
+  .back-cta-link {
+    gap: 10px;
+    padding: 10px 12px 10px 11px;
+  }
+
+  .back-cta-title { font-size: 0.95rem; }
+  .back-cta-arrow { width: 28px; height: 28px; }
+}
+
+@media print {
+  .back-cta { display: none; }
 }

@@ -11,12 +11,17 @@
     <div class="wrap">
       <p class="eyebrow">ENG29 2121 · Lab 04 · BJT CE Amplifier Simulator v1</p>
       <h1>BJT CE Amplifier Simulator</h1>
-      <p class="lede">
-        รันจำลองวงจร Common-Emitter ด้วย ngspice จริงผ่าน netlist ที่สร้างบนเซิร์ฟเวอร์
-        แสดงผล DC operating point, AC sweep และ Transient จากข้อมูลที่ engine ส่งกลับมาเท่านั้น
-      </p>
-      <p class="scope">Server-rendered · ไม่ใช้ JavaScript · ไม่คำนวณฟิสิกส์ในหน้าเว็บ</p>
-      <p class="back-link"><a href="{{ url_for('index') }}">← กลับไปหน้า DC Bias</a></p>
+      <div class="back-cta">
+        <a class="back-cta-link" href="{{ url_for('index') }}"
+           aria-label="กลับไปหน้า BJT DC Bias Calculator">
+          <span class="back-cta-arrow" aria-hidden="true">←</span>
+          <span class="back-cta-copy">
+            <span class="back-cta-kicker">Lab 02–03</span>
+            <span class="back-cta-title">กลับไปหน้า DC Bias</span>
+            <span class="back-cta-meta">BJT DC Bias Calculator · Analytic</span>
+          </span>
+        </a>
+      </div>
     </div>
   </header>
 

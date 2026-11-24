@@ -28,6 +28,13 @@ class WebTests(unittest.TestCase):
         self.assertIn('href="/?view=spice"', body)
         self.assertIn("BJT CE Amplifier Simulator", body)
 
+    def test_index_hides_old_hero_description_and_scope(self):
+        response = self.client.get("/")
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("คำนวณจุดทำงาน DC ของ NPN Common-Emitter", body)
+        self.assertNotIn("ผลคำนวณแบบ Analytic", body)
+
     def test_post_calculate_renders_reference_values(self):
         response = self.client.post("/calculate", data=REFERENCE_FORM)
         body = response.get_data(as_text=True)
@@ -138,6 +145,15 @@ class SpiceWebTests(unittest.TestCase):
         for unit in ("V", "kΩ", "µF", "mV peak", "kHz"):
             self.assertIn(unit, body)
         self.assertIn("Run Simulation", body)
+        self.assertIn('class="back-cta-link"', body)
+        self.assertIn('href="/"', body)
+
+    def test_spice_page_hides_old_hero_description_and_scope(self):
+        response = self.client.get("/?view=spice")
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("รันจำลองวงจร Common-Emitter ด้วย ngspice", body)
+        self.assertNotIn("Server-rendered · ไม่ใช้ JavaScript", body)
 
     def test_invalid_re_returns_400_without_success_result(self):
         response = self.client.post("/simulate", data=dict(SIM_FORM, re="0"))
