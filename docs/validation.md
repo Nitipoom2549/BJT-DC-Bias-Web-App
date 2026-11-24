@@ -233,9 +233,9 @@ Snapshot → Read values → Compare → Screenshot) บน Flask จริง�
 | B1 | OpenCode Browser → form submit จริง | Divider defaults; Fixed RB=1000 kΩ; Emitter RB=1000 kΩ, RE=1 kΩ | ตรง A1–A3 ในไฟล์นี้ และสลับโหมดได้ | Divider IC 1.230 mA / VCE 8.052 V; Fixed IC 1.130 mA / VCE 9.514 V; Emitter IC 1.026 mA / VCE 8.705 V; ทุกหน้า POST สำเร็จ | Snapshot accessibility tree ของแต่ละโหมด + network 200 | PASS |
 | B2 | Browser POST `/simulate` analysis=dc | CE reference defaults | แสดง VB/VE/VC/VCE/IC พร้อมหน่วย, status, engine, model, log | Badge "รันสำเร็จ"; VB 2.048 V, VE 1.386 V, VC 8.965 V, VCE 7.579 V, IC 1.379 mA, IE 1.386 mA; engine `ngspice-47`; model ตามตารางข้างบน | Snapshot + `<details>` netlist/log จริง; screenshot `...835cdfb0-efae-4f93-a13c-695eb47c5eee\0\screenshot.jpeg` | PASS |
 | B3 | Browser POST เปลี่ยน RE เดี่ยว ๆ | RE = 1 kΩ → 2 kΩ (DC) | `.op` เปลี่ยนตาม simulation ไม่ค้างค่าเดิม | IC 1.379 → 0.726 mA; VC 8.965 → 10.403 V; VB 2.048 → 2.103 V; VE 1.386 → 1.459 V | Snapshot ก่อน/หลังจาก run จริง 2 ครั้ง | PASS |
-| B4 | Browser POST analysis=ac | defaults | Bode: frequency Hz, gain dB, phase ° จาก raw จริง | SVG มีแกน `Frequency (Hz)`, `Gain (dB)`, `Phase (°)`; midband gain −1.097 dB; phase @1 kHz −179.873°; f3db ต่ำ/สูง = "not determined in sweep range" และ caption แสดงข้อความเดียวกัน | Snapshot ของ SVG + ตาราง summary + netlist/log จาก run จริง | PASS |
-| B5 | Browser POST analysis=transient | 10 mV peak, 1 kHz | Vin/Vout vs time ms พร้อมหน่วย และกลับเฟส | 5008 points; Vin p-p 0.020 V; Vout p-p 0.035 V; phase "กลับเฟส (inverted)";แกน 0–5 ms และ −0.2…0.2 V | Snapshot + screenshot `...bb4aa393-b9a3-466c-b465-b69fe82aa281\0\screenshot.jpeg` | PASS |
-| B6 | Browser POST เปลี่ยน source | amplitude 10 → 20 mV peak (freq 1 kHz คงที่) | waveform เปลี่ยนตาม input ไม่ใช่ hard-code | Vin p-p 0.020 → 0.040 V; Vout p-p 0.035 → 0.070 V; ยัง inverted; จุด 5008 เท่าเดิม | Snapshot + screenshot `...110b4958-2035-45bf-b4fa-393f2d799cf8\0\screenshot.jpeg` เทียบกับ B5 | PASS |
+| B4 | Browser POST analysis=ac | defaults (RE=1 kΩ) | Bode: frequency Hz, gain dB, phase ° จาก raw จริง | SVG มีแกน `Frequency (Hz)`, `Gain (dB)`, `Phase (°)`; midband gain 4.913 dB; phase @1 kHz −179.870°; f3db ต่ำ/สูง = "not determined in sweep range" และ caption แสดงข้อความเดียวกัน; polyline มี y 128.42–231.67 px (ไม่แบนที่ขอบบน) | Snapshot ของ SVG + ตาราง summary + screenshot `...18237c43-f787-417d-84e5-58d5635e4607\0\screenshot.jpeg` | PASS |
+| B5 | Browser POST analysis=transient | 10 mV peak, 1 kHz | Vin/Vout vs time ms พร้อมหน่วย และกลับเฟส | 5008 points; Vin p-p 0.020 V; Vout p-p 0.035 V; phase "กลับเฟส (inverted)"; แกน 0–5 ms และ −0.02…0.02 V; waveform มองเห็นทั้งสองเส้น | Snapshot + screenshot `...b96f0271-8c9d-4046-b97f-d67576f4d39d\0\screenshot.jpeg` | PASS |
+| B6 | Browser POST เปลี่ยน source | amplitude 10 → 20 mV peak (freq 1 kHz คงที่) | waveform เปลี่ยนตาม input ไม่ใช่ hard-code | Vin p-p 0.020 → 0.040 V; Vout p-p 0.035 → 0.070 V; ยัง inverted; จุด 5008 เท่าเดิม; แกนแรงดันขยายเป็น ±0.04 V | Snapshot + screenshot `...f3f1b894-8138-4382-be35-6d44a4561641\0\screenshot.jpeg` เทียบกับ B5 | PASS |
 | B7 | Browser POST ค่าผิด | RE = 0 | error ชัดเจน ไม่แสดง Success/กราฟเก่า | HTTP 400; badge "ข้อผิดพลาด"; alert "ไม่สามารถรันการจำลองได้ / ตรวจสอบข้อมูลนำเข้าก่อนรัน ngspice"; field error "ต้องมากกว่า 0"; ไม่มีตาราง `.op` ค้าง | network.list status 400 + `evaluate` อ่าน `.spice-alert` และ `.field-error` | PASS |
 | B7b | Unit test (ไม่ใช่ browser) | `NGSPICE_PATH` ผิด / engine หาย | 503 ไม่ใช่ Success | `SpiceWebTests.test_engine_failure_returns_503_without_stale_result` ผ่าน | ผล `unittest discover` ด้านล่าง | PASS (unit) / NOT RUN (browser) |
 | B8a | Browser desktop viewport 1296×841 | หน้า `/?view=spice` หลังรัน AC/DC | หน่วย/ปุ่ม/กราฟอ่านง่าย ไม่ตัดเนื้อหา | ฟอร์ม 2 คอลัมน์, ปุ่ม Run Simulation, หน่วย V/kΩ/µF/mV peak/kHz, กราฟ SVG แสดงครบ; ไม่มี console error | Snapshot + desktop fullPage screenshot (3 ไฟล์ตาม B2/B5/B6) | PASS |
@@ -245,17 +245,27 @@ Snapshot → Read values → Compare → Screenshot) บน Flask จริง�
 (ไม่ได้ commit ลง repo เพื่อหลีกเลี่ยงไฟล์ขนาดใหญ่); ตำแหน่งเต็มอยู่ใต้
 `C:\Users\b6809195\.cache\opencode\browser-exports\50303e53b5ef1f278c1b53e49a6a64daf051a3d72d2da09bc4b46ebee5c51a40\`
 
+## กราฟ: bug ที่พบหลังตรวจรอบแรกและแก้แล้ว
+
+รอบแรก polyline ถูก clamp ไว้ที่ `y=52` ทั้งเส้น เพราะตัวแปร `bottom` ถูกใช้ทั้ง
+เป็น margin และพิกัดล่างของกรอบ plot ทำให้กราฟ AC/Transient มีแกนแต่เส้นข้อมูล
+แบนติดขอบบน. แก้โดยแยก `plot_bottom = h - bottom` และใช้ค่านั้นเป็นพิกัดล่าง
+พร้อมปรับ padding ของแกน Transient ไม่ให้คงที่ 0.2 V (ซึ่งทำให้สัญญาณ mV
+ถูกบีบจนมองไม่เห็น). เพิ่ม `tests/test_plots.py` ตรวจว่า polyline ใช้พื้นที่
+แนวตั้งจริงและมีข้อความ "ไม่มีข้อมูลจากการรันจริง" เมื่อข้อมูลว่าง.
+
 ## ผลรันเทสต์หลังแก้ไขสุดท้าย
 
 ```text
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-Ran 77 tests
+Ran 81 tests
 OK
 ```
 
 รวม `tests/test_spice_engine.py` (netlist/parse/validation/error แบบไม่ต้องมี
-ngspice) และ `tests/test_web.py` (HTTP success/error ของ `/simulate`) โดยไม่มี
-การเปลี่ยนพฤติกรรมของ `tests/test_dc_bias.py` หรือ `dc_bias.py`
+ngspice), `tests/test_web.py` (HTTP success/error ของ `/simulate`) และ
+`tests/test_plots.py` (SVG geometry/no-data) โดยไม่เปลี่ยนพฤติกรรมของ
+`tests/test_dc_bias.py` หรือ `dc_bias.py`
 
 ข้อจำกัดที่ต้องระบุเสมอ: ผล Analytic ใช้ β/VBE คงที่และไม่มี Early effect,
 ส่วน ngspice ใช้ Gummel-Poon จึงไม่บังคับให้ตัวเลขเท่ากัน; ถ้า AC ไม่มีจุดตัด

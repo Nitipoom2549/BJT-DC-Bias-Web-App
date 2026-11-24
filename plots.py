@@ -264,7 +264,7 @@ def ac_plot_svg(points: list[dict], width: int = 720, height: int = 300) -> str:
     # Y domains come only from the supplied numbers.  Fallbacks keep the axes
     # readable when a trace is absent; they never create a fake trace.
     g_low, g_high = (min(gains), max(gains)) if gains else (-1.0, 1.0)
-    g_pad = max(1.0, (g_high - g_low) * 0.08)
+    g_pad = max(0.2, (g_high - g_low) * 0.08)
     g_min, g_max = g_low - g_pad, g_high + g_pad
     p_low, p_high = (min(phases), max(phases)) if phases else (-1.0, 1.0)
     p_centre = (p_low + p_high) / 2.0
@@ -274,6 +274,7 @@ def ac_plot_svg(points: list[dict], width: int = 720, height: int = 300) -> str:
     left, right, top, bottom = 64, 64, 52, 52
     plot_w = w - left - right
     plot_h = h - top - bottom
+    plot_bottom = h - bottom
     if plot_w <= 10 or plot_h <= 10:
         return _no_data_svg(w, h, title)
 
@@ -325,9 +326,9 @@ def ac_plot_svg(points: list[dict], width: int = 720, height: int = 300) -> str:
     x_ticks = _log_ticks(x_min, x_max, 6)
     for tick in x_ticks:
         x = x_of(tick)
-        parts.append(_grid_line(x, top, x, bottom))
+        parts.append(_grid_line(x, top, x, plot_bottom))
         parts.append(
-            _text(x, bottom + 18, _frequency_label(tick), anchor="middle",
+            _text(x, plot_bottom + 18, _frequency_label(tick), anchor="middle",
                   color=_COLOR_MUTED, size=11)
         )
 
@@ -354,9 +355,9 @@ def ac_plot_svg(points: list[dict], width: int = 720, height: int = 300) -> str:
     # Axes are drawn after the grid so they stay visible.
     parts.extend(
         [
-            _axis_line(left, top, left, bottom),
-            _axis_line(left, bottom, w - right, bottom),
-            _axis_line(w - right, top, w - right, bottom),
+            _axis_line(left, top, left, plot_bottom),
+            _axis_line(left, plot_bottom, w - right, plot_bottom),
+            _axis_line(w - right, top, w - right, plot_bottom),
             _text((left + w - right) / 2, h - 8, "Frequency (Hz)",
                   anchor="middle", size=12, weight="700"),
             _text(left, top - 12, "Gain (dB)", color=_COLOR_GAIN, size=11, weight="700"),
@@ -376,9 +377,9 @@ def ac_plot_svg(points: list[dict], width: int = 720, height: int = 300) -> str:
         phase = _finite(point.get("phase_deg"))
         x = _clamp(x_of(frequency), left, w - right)
         if gain is not None:
-            gain_coords.append((x, _clamp(gain_y(gain), top, bottom)))
+            gain_coords.append((x, _clamp(gain_y(gain), top, plot_bottom)))
         if phase is not None:
-            phase_coords.append((x, _clamp(phase_y(phase), top, bottom)))
+            phase_coords.append((x, _clamp(phase_y(phase), top, plot_bottom)))
 
     parts.extend(_polyline(gain_coords, _COLOR_GAIN, "Gain (dB)"))
     parts.extend(_polyline(phase_coords, _COLOR_PHASE, "Phase (°)"))
@@ -426,12 +427,14 @@ def tran_plot_svg(tran: dict, width: int = 720, height: int = 320) -> str:
     if t_max <= t_min:
         t_min, t_max = t_min - 0.5, t_max + 0.5
     v_low, v_high = min(all_voltages), max(all_voltages)
-    v_pad = max(0.2, (v_high - v_low) * 0.08)
+    v_span = v_high - v_low
+    v_pad = max(abs(v_high) * 0.05, v_span * 0.08, 0.001)
     v_min, v_max = v_low - v_pad, v_high + v_pad
 
     left, right, top, bottom = 64, 24, 52, 52
     plot_w = w - left - right
     plot_h = h - top - bottom
+    plot_bottom = h - bottom
     if plot_w <= 10 or plot_h <= 10:
         return _no_data_svg(w, h, title)
 
@@ -469,16 +472,16 @@ def tran_plot_svg(tran: dict, width: int = 720, height: int = 320) -> str:
         if not (t_min <= tick <= t_max):
             continue
         x = x_of(tick)
-        parts.append(_grid_line(x, top, x, bottom))
+        parts.append(_grid_line(x, top, x, plot_bottom))
         parts.append(
-            _text(x, bottom + 18, _time_label(tick), anchor="middle",
+            _text(x, plot_bottom + 18, _time_label(tick), anchor="middle",
                   color=_COLOR_MUTED, size=11)
         )
 
     parts.extend(
         [
-            _axis_line(left, top, left, bottom),
-            _axis_line(left, bottom, w - right, bottom),
+            _axis_line(left, top, left, plot_bottom),
+            _axis_line(left, plot_bottom, w - right, plot_bottom),
             _text((left + w - right) / 2, h - 8, "Time (ms)",
                   anchor="middle", size=12, weight="700"),
             _text(left, top - 12, "Voltage (V)", size=11, weight="700"),
@@ -487,13 +490,13 @@ def tran_plot_svg(tran: dict, width: int = 720, height: int = 320) -> str:
 
     if vin_points:
         coords = [
-            (_clamp(x_of(t), left, w - right), _clamp(y_of(v), top, bottom))
+            (_clamp(x_of(t), left, w - right), _clamp(y_of(v), top, plot_bottom))
             for t, v in vin_points
         ]
         parts.extend(_polyline(coords, _COLOR_VIN, "Vin (V)"))
     if vout_points:
         coords = [
-            (_clamp(x_of(t), left, w - right), _clamp(y_of(v), top, bottom))
+            (_clamp(x_of(t), left, w - right), _clamp(y_of(v), top, plot_bottom))
             for t, v in vout_points
         ]
         parts.extend(_polyline(coords, _COLOR_VOUT, "Vout (V)"))
@@ -505,7 +508,7 @@ def tran_plot_svg(tran: dict, width: int = 720, height: int = 320) -> str:
         if not vout_points:
             missing.append("Vout")
         parts.append(
-            _text(left + 8, bottom - 8, f"ไม่มีข้อมูล {', '.join(missing)}",
+            _text(left + 8, plot_bottom - 8, f"ไม่มีข้อมูล {', '.join(missing)}",
                   color=_COLOR_MUTED, size=11)
         )
 
